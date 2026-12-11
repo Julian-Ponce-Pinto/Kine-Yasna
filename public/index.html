@@ -51,7 +51,8 @@ h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
 .showhid{background:transparent!important;color:#bfe7e0!important;text-decoration:underline;justify-self:start;padding:0 4px;font-size:15px}
 .ulist small{color:#bfe7e0;font-size:14px;white-space:nowrap}
 .lh{font-size:15px;color:#bfe7e0;margin-top:6px}
-.msg{font-size:14px;color:#ffd2ca;min-height:1em}
+.msg{font-size:15px;color:#ffd2ca;min-height:1em}
+.admlink{justify-self:start;background:transparent;color:#bfe7e0;text-decoration:underline;text-underline-offset:3px;padding:0 2px;margin-top:10px;font-size:15px}
 </style>
 <section class="login" id="login">
   <div class="lbox">
@@ -60,8 +61,9 @@ h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
     <p>Escribe tu nombre para entrar. Si es tu primera vez, se crea tu usuario. No necesitas clave.</p>
     <form class="newu" id="newForm"><input id="newName" maxlength="40" autocomplete="name" placeholder="Tu nombre y apellido" aria-label="Nombre"><button type="submit">Entrar</button></form>
     <div class="msg" id="lmsg"></div>
-    <div class="lh" id="ulh" hidden>O elige tu nombre:</div>
-    <div class="ulist" id="ulist"></div>
+    <div class="lh" id="ulh" hidden></div><div class="ulist" id="ulist" hidden></div>
+    <button type="button" class="admlink" id="admToggle">Ingreso administradora</button>
+    <form class="newu" id="admForm" hidden><input id="admPass" type="password" autocomplete="current-password" placeholder="Clave de administradora" aria-label="Clave de administradora"><button type="submit">Entrar</button></form>
   </div>
 </section>
 
@@ -166,7 +168,13 @@ table{width:100%;border-collapse:collapse;background:var(--card);border-radius:1
 th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line)}
 th{font-size:14px;color:var(--mute);font-weight:600}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-tbody tr{cursor:pointer}tbody tr:hover{background:var(--mintSoft)}
+tbody tr:hover{background:var(--mintSoft)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.acts button{background:var(--mintSoft);color:var(--ink);padding:0 12px;min-height:38px;font-size:14px;border-radius:10px}
+.acts .danger{background:var(--coral);color:#fff;font-weight:700}.acts .ok2{background:var(--mint);color:#06302c;font-weight:700}
+.acts .uedit{display:flex;flex-wrap:wrap;gap:6px;padding:0}.acts .uedit input{min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;background:var(--bg);color:var(--ink);flex:1 1 160px}
+.acts .warn{color:var(--coral);font-weight:600;font-size:14px;flex-basis:100%}
+.hidr td{opacity:.6}#vSeg .lnk{white-space:nowrap}@media(min-width:601px){#vSeg td:last-child{min-width:270px}}.oc{font-size:13px;color:var(--mute)}.msg2{color:var(--coral);font-weight:600;min-height:1em;margin:0 0 8px}
 .lnk{background:none;color:var(--ink);padding:0;min-height:0;font-weight:600;text-decoration:underline;text-decoration-color:var(--mint);text-underline-offset:3px}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-8.5em;color:var(--mute)}}
 </style>
@@ -179,8 +187,9 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--mintSoft)}
 </main>
 <main id="vSeg" hidden>
   <div class="figs" id="sFigs"></div>
-  <table class="stack"><thead><tr><th>Usuario</th><th>Última actividad</th><th class="num">Días activos (14 días)</th><th class="num">Ejercicios completos</th><th class="num">Total registros</th></tr></thead><tbody id="sBody"></tbody></table>
-  <p style="margin-top:18px"><a class="ghost" style="display:inline-flex;align-items:center;min-height:44px;border-radius:14px;text-decoration:none" href="/api/export" download>⬇ Descargar respaldo de todos los datos</a></p>
+  <div class="bar"><button class="ghost" id="hidTog" hidden></button><button class="ghost" id="exportBtn">⬇ Descargar respaldo de todos los datos</button></div>
+  <p class="msg2" id="segMsg"></p>
+  <table class="stack"><thead><tr><th>Usuario</th><th>Última actividad</th><th class="num">Días activos (14 días)</th><th class="num">Ejercicios completos</th><th class="num">Total registros</th><th>Opciones</th></tr></thead><tbody id="sBody"></tbody></table>
 </main>
 
 <style>
@@ -358,90 +367,58 @@ const norm=s=>s.trim().replace(/\s+/g," ");
 const key=s=>norm(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
-/* ---------- almacenamiento: base compartida (db) o este navegador ---------- */
+/* ---------- datos en el servidor (con roles) ---------- */
 let prefs={};try{prefs=JSON.parse(localStorage.getItem("rehab-prefs")||"{}")}catch(e){}
 const savePrefs=()=>{try{localStorage.setItem("rehab-prefs",JSON.stringify(prefs))}catch(e){}};
 if(prefs.sound===undefined)prefs.sound=true;
 let me=null,view="ex",histOf=null,prog=prefs.prog||"epi",cur=0,st=null,timer=null,ac=null;
 const S={mode:"loading",patients:[],logs:[],programs:[],progex:[],db:null,assets:null};
-let local={patients:[],logs:[]};try{local=JSON.parse(localStorage.getItem("rehab-v2"))||local}catch(e){}
-local.programs=local.programs||[];local.progex=local.progex||[];
-const saveLocal=()=>{try{localStorage.setItem("rehab-v2",JSON.stringify(local))}catch(e){}};
-function useLocal(why){if(S.mode==="db")return;S.mode="local";S.patients=local.patients;S.logs=local.logs;S.programs=local.programs;S.progex=local.progex;
-  $("sync").textContent=why||"Guardando solo en este dispositivo.";refresh()}
-async function addPatient(name){const p={id:rid(),name,created:Date.now()};
-  if(S.mode==="db"){S.patients.push(p);await S.db.collection("patients").doc(p.id).set(p)}else{local.patients.push(p);saveLocal();S.patients=local.patients}
-  return p}
-async function addLog(e){e.id=rid();
-  if(S.mode==="db"){S.logs.push(e);refresh();try{await S.db.collection("log").doc(e.id).set(e)}catch(err){$("sync").textContent="No se pudo guardar el último registro. Revisa tu conexión."}}
-  else{local.logs.push(e);saveLocal();S.logs=local.logs;refresh()}}
-(async()=>{
-  const api=(m,u,b,t)=>fetch(u,{method:m,headers:b===undefined?{}:{"Content-Type":t||"application/json"},body:b===undefined?undefined:(t?b:JSON.stringify(b))}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()});
-  let gen=0,busy=false,again=false,fails=0;
-  async function pull(){if(busy){again=true;return}busy=true;const g=gen;
-    try{const d=await api("GET","/api/all");fails=0;
-      if(g===gen){S.patients=d.patients||[];S.logs=d.log||[];S.programs=d.programs||[];S.progex=d.progex||[];S.mode="db";$("sync").textContent="Datos guardados en el servidor ✓";refresh()}else again=true}
-    catch(e){fails++;$("sync").textContent="Sin conexión con el servidor. Reintentando…";
-      if(S.mode==="loading"){$("lmsg").textContent="Conectando con el servidor… (si estuvo inactivo puede tardar hasta 1 minuto)";setTimeout(pull,4000)}}
-    finally{busy=false;if(again){again=false;setTimeout(pull,50)}}}
-  const write=async(m,u,b,t)=>{gen++;try{return await api(m,u,b,t)}finally{gen++;pull()}};
-  S.db={collection:name=>({doc:id=>({
-    set:d=>write("PUT",`/api/${name}/${encodeURIComponent(id)}`,d),
-    delete:()=>write("DELETE",`/api/${name}/${encodeURIComponent(id)}`)})})};
-  S.assets={upload:blob=>api("POST","/api/images",blob,blob.type||"image/jpeg"),delete:id=>api("DELETE","/img/"+encodeURIComponent(id))};
-  await pull();
-  setInterval(()=>{if(document.visibilityState==="visible"&&S.mode==="db")pull()},15000);
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pull()});
-})();
+let local={patients:[],logs:[],programs:[],progex:[]};const saveLocal=()=>{};
+const ADMIN={id:"__admin",name:"Administradora",admin:true};
+const isAdmin=()=>!!(me&&me.admin);
+const api=(m,u,b,t)=>fetch(u,{method:m,headers:{...(prefs.tok?{Authorization:"Bearer "+prefs.tok}:{}),...(b===undefined?{}:{"Content-Type":t||"application/json"})},body:b===undefined?undefined:(t?b:JSON.stringify(b))})
+  .then(async r=>{const j=await r.json().catch(()=>({}));if(r.status===401&&prefs.tok&&!/\/login$/.test(u)){logout(j.error||"Tu sesión terminó. Vuelve a entrar.");throw new Error("401")}if(!r.ok)throw new Error(j.error||("Error "+r.status));return j},
+    e=>{if(e.message==="401")throw e;throw new Error("No se pudo conectar con el servidor. Si estuvo inactivo, espera un minuto e inténtalo otra vez.")});
+let gen=0,busy=false,again=false;
+async function pull(){if(!prefs.tok)return;if(busy){again=true;return}busy=true;const g=gen;
+  try{const d=await api("GET","/api/data");
+    if(g===gen&&prefs.tok){S.patients=d.patients||[];S.logs=d.log||[];S.programs=d.programs||[];S.progex=d.progex||[];S.mode="db";$("sync").textContent="Datos guardados en el servidor ✓";refresh()}else again=true}
+  catch(e){if(e.message!=="401"&&prefs.tok){$("sync").textContent="Sin conexión con el servidor. Reintentando…";setTimeout(pull,5000)}}
+  finally{busy=false;if(again){again=false;setTimeout(pull,50)}}}
+const write=async(m,u,b,t)=>{gen++;try{return await api(m,u,b,t)}finally{gen++;pull()}};
+S.db={collection:name=>({doc:id=>({set:d=>write("PUT",`/api/${name}/${encodeURIComponent(id)}`,d),delete:()=>write("DELETE",`/api/${name}/${encodeURIComponent(id)}`)})})};
+S.assets={upload:blob=>api("POST","/api/images",blob,blob.type||"image/jpeg"),delete:id=>api("DELETE","/img/"+encodeURIComponent(id))};
+async function addLog(e){if(isAdmin()||!me)return;e.id=rid();S.logs.push(e);refresh();try{await S.db.collection("log").doc(e.id).set(e)}catch(err){$("sync").textContent="No se pudo guardar el último registro. Revisa tu conexión."}}
+setInterval(()=>{if(document.visibilityState==="visible"&&prefs.tok&&S.mode==="db")pull()},15000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&prefs.tok)pull()});
 
 /* ---------- ingreso ---------- */
 let ui={id:null,mode:null},showHidden=false;
-function renderLogin(){
-  const keep=document.getElementById("uEditIn"),kv=keep?keep.value:null;
-  const all=[...S.patients].sort((a,b)=>a.name.localeCompare(b.name,"es")),hid=all.filter(p=>p.hidden).length;
-  const ps=all.filter(p=>showHidden||!p.hidden);
-  $("ulh").hidden=!all.length;
-  $("ulist").innerHTML=ps.map(p=>{const n=S.logs.filter(l=>l.uid===p.id);const last=n.length?Math.max(...n.map(l=>l.ts)):0;const o=ui.id===p.id?ui.mode:null,id=esc(p.id),nm=esc(p.name);
-    let extra="";
-    if(o==="menu")extra=`<div class="umenu"><button data-act="edit" data-id="${id}">✎ Editar nombre</button><button data-act="hide" data-id="${id}">${p.hidden?"👁 Mostrar en la lista":"⦸ Ocultar de la lista"}</button><button data-act="del" data-id="${id}" class="danger">🗑 Eliminar</button></div>`;
-    if(o==="edit")extra=`<form class="uedit" data-id="${id}"><input id="uEditIn" maxlength="40" value="${nm}" aria-label="Nuevo nombre"><button type="submit" class="ok2">Guardar</button><button type="button" data-act="cancel" data-id="${id}">Cancelar</button></form>`;
-    if(o==="del")extra=`<div class="umenu"><span class="warn">¿Eliminar a ${nm}? También se borrará todo su historial.</span><button data-act="delok" data-id="${id}" class="danger">Sí, eliminar</button><button data-act="cancel" data-id="${id}">Cancelar</button></div>`;
-    return `<div class="urow${p.hidden?" hid":""}"><div class="uline"><button class="uname" data-act="enter" data-id="${id}"><span>${nm}${p.hidden?" <em>(oculto)</em>":""}</span><small>${last?"última vez "+new Date(last).toLocaleDateString("es-CL"):"sin registros"}</small></button><button class="umore" data-act="menu" data-id="${id}" aria-label="Opciones de ${nm}" aria-expanded="${!!o}">⋯</button></div>${extra}</div>`}).join("")
-    +(hid?`<button class="showhid" data-act="toggleHid">${showHidden?"Esconder usuarios ocultos":`Ver usuarios ocultos (${hid})`}</button>`:"");
-  const ni=document.getElementById("uEditIn");if(ni){if(kv!==null)ni.value=kv;if(document.activeElement!==ni&&kv===null){ni.focus();ni.select()}}
-  if(S.mode==="loading")$("lmsg").textContent="Cargando usuarios…";else if($("lmsg").textContent==="Cargando usuarios…")$("lmsg").textContent="";
-}
-async function updatePatient(id,patch){const p=S.patients.find(x=>x.id===id);if(!p)return;const np={...p,...patch};
-  if(S.mode==="db"){S.patients=S.patients.map(x=>x.id===id?np:x);await S.db.collection("patients").doc(id).set(np)}
-  else{local.patients=local.patients.map(x=>x.id===id?np:x);saveLocal();S.patients=local.patients}}
-async function deletePatient(id){
-  if(S.mode==="db"){const L=S.logs.filter(l=>l.uid===id);S.patients=S.patients.filter(x=>x.id!==id);S.logs=S.logs.filter(l=>l.uid!==id);
-    await S.db.collection("patients").doc(id).delete();for(const l of L){try{await S.db.collection("log").doc(l.id).delete()}catch(e){}}}
-  else{local.patients=local.patients.filter(x=>x.id!==id);local.logs=local.logs.filter(l=>l.uid!==id);saveLocal();S.patients=local.patients;S.logs=local.logs}
-  if(prefs.me===id){delete prefs.me;savePrefs()}}
-function enter(p){me=p;prefs.me=p.id;savePrefs();$("login").hidden=true;$("top").hidden=false;setView("ex")}
+function renderLogin(){}
+async function updatePatient(id,patch){const p=S.patients.find(x=>x.id===id);if(!p)return;const np={...p,...patch};S.patients=S.patients.map(x=>x.id===id?np:x);await S.db.collection("patients").doc(id).set(np)}
+async function deletePatient(id){S.patients=S.patients.filter(x=>x.id!==id);S.logs=S.logs.filter(l=>l.uid!==id);await S.db.collection("patients").doc(id).delete()}
+function applyRole(){const a=isAdmin();
+  document.querySelector('.who [data-v="seg"]').hidden=!a;document.querySelector('.who [data-v="hist"]').hidden=a;
+  $("addPdf").hidden=!a;$("logout").hidden=true}
+function enter(p){me=p;$("login").hidden=true;$("top").hidden=false;applyRole();$("uName").textContent=p.name||"";setView(isAdmin()?"seg":"ex")}
+function busyBtn(f,on){const b=f.querySelector("button[type=submit],button:not([type])");if(b)b.disabled=on}
 $("newForm").onsubmit=async ev=>{ev.preventDefault();const name=norm($("newName").value);
   if(name.length<2){$("lmsg").textContent="Escribe tu nombre (mínimo 2 letras).";return}
-  if(S.mode==="loading"){$("lmsg").textContent="Espera un momento, cargando usuarios…";return}
-  const ex=S.patients.find(p=>key(p.name)===key(name));
-  try{enter(ex||await addPatient(name));$("newName").value=""}catch(e){$("lmsg").textContent="No se pudo crear el usuario. Inténtalo otra vez."}};
-$("ulist").onclick=async ev=>{const b=ev.target.closest("button");if(!b||(b.closest("form")&&b.type==="submit"))return;const act=b.dataset.act,id=b.dataset.id,p=S.patients.find(x=>x.id===id);
-  if(act==="toggleHid"){showHidden=!showHidden;return renderLogin()}
-  if(!p)return;$("lmsg").textContent="";
-  if(act==="enter")return enter(p);
-  if(act==="menu"){ui=ui.id===id&&ui.mode?{id:null,mode:null}:{id,mode:"menu"};return renderLogin()}
-  if(act==="cancel"){ui={id:null,mode:null};return renderLogin()}
-  if(act==="edit"||act==="del"){ui={id,mode:act};return renderLogin()}
-  try{if(act==="hide"){ui={id:null,mode:null};await updatePatient(id,{hidden:!p.hidden})}
-    if(act==="delok"){ui={id:null,mode:null};await deletePatient(id)}}catch(e){$("lmsg").textContent="No se pudo guardar el cambio. Inténtalo otra vez."}
-  renderLogin()};
-$("ulist").onsubmit=async ev=>{ev.preventDefault();const f=ev.target.closest(".uedit");if(!f)return;const id=f.dataset.id,name=norm($("uEditIn").value);
-  if(name.length<2){$("lmsg").textContent="El nombre debe tener al menos 2 letras.";return}
-  if(S.patients.some(x=>x.id!==id&&key(x.name)===key(name))){$("lmsg").textContent="Ya existe un usuario con ese nombre.";return}
-  ui={id:null,mode:null};$("lmsg").textContent="";const kept=$("uEditIn");kept.id="";
-  try{await updatePatient(id,{name})}catch(e){$("lmsg").textContent="No se pudo guardar el nombre."}renderLogin()};
-const logout=()=>{ui={id:null,mode:null};me=null;delete prefs.me;savePrefs();$("top").hidden=true;["vEx","vHist","vSeg"].forEach(i=>$(i).hidden=true);$("login").hidden=false;renderLogin();window.scrollTo(0,0)};
-$("logout").onclick=logout;$("signout").onclick=logout;
+  $("lmsg").textContent="Entrando…";busyBtn($("newForm"),true);
+  try{const r=await api("POST","/api/login",{name});prefs.tok=r.token;prefs.role="user";prefs.me=r.patient.id;prefs.meName=r.patient.name;savePrefs();
+    $("newName").value="";$("lmsg").textContent="";S.patients=[r.patient];S.logs=[];enter(r.patient);pull()}
+  catch(e){$("lmsg").textContent=e.message}finally{busyBtn($("newForm"),false)}};
+$("admToggle").onclick=()=>{const f=$("admForm");f.hidden=!f.hidden;if(!f.hidden)$("admPass").focus()};
+$("admForm").onsubmit=async ev=>{ev.preventDefault();const password=$("admPass").value;if(!password){$("lmsg").textContent="Escribe la clave de administradora.";return}
+  $("lmsg").textContent="Entrando…";busyBtn($("admForm"),true);
+  try{const r=await api("POST","/api/admin/login",{password});prefs.tok=r.token;prefs.role="admin";delete prefs.me;savePrefs();
+    $("admPass").value="";$("admForm").hidden=true;$("lmsg").textContent="";enter(ADMIN);pull()}
+  catch(e){$("lmsg").textContent=e.message}finally{busyBtn($("admForm"),false)}};
+function logout(msg){if(st&&$("pl").classList.contains("on")){st.logged=true;stop();$("pl").classList.remove("on");document.body.style.overflow=""}
+  ui={id:null,mode:null};me=null;["tok","role","me","meName"].forEach(k=>delete prefs[k]);savePrefs();
+  S.patients=[];S.logs=[];S.mode="loading";$("top").hidden=true;["vEx","vHist","vSeg"].forEach(i=>$(i).hidden=true);$("login").hidden=false;
+  $("lmsg").textContent=typeof msg==="string"?msg:"";window.scrollTo(0,0)}
+$("logout").onclick=()=>logout();$("signout").onclick=()=>logout();
 
 /* ---------- vistas ---------- */
 function setView(v,uid){view=v;histOf=uid||(me&&me.id);
@@ -460,8 +437,8 @@ function rebuildP(){P={...BASE};
   const playing=st&&$("pl").classList.contains("on");
   if(!playing){if(!P[prog])prog="epi";if(prog==="epi"&&prefs.prog&&prefs.prog!=="epi"&&P[prefs.prog])prog=prefs.prog}}
 function refresh(){rebuildP();
-  if(!me){if(prefs.me&&S.mode!=="loading"){const p=S.patients.find(x=>x.id===prefs.me);if(p)return enter(p)}return renderLogin()}
-  const p=S.patients.find(x=>x.id===me.id);if(p)me=p;
+  if(!me)return;
+  if(!isAdmin()&&S.mode==="db"){const p=S.patients.find(x=>x.id===me.id);if(p){me=p;if(prefs.meName!==p.name){prefs.meName=p.name;savePrefs()}}}
   $("uName").textContent=me.name;
   if(view==="ex")renderEx();else if(view==="hist")renderHist();else renderSeg();
 }
@@ -472,7 +449,7 @@ function renderEx(){
   const p=P[prog];$("pTitle").textContent=p.name;$("pSub").textContent=p.sub;
   $("tabs").innerHTML=Object.keys(P).map(k=>`<button role="tab" class="${P[k].custom?"cu":""}" data-k="${esc(k)}" aria-selected="${k===prog}">${esc(P[k].tab)}</button>`).join("");
   $("list").innerHTML=p.ex.map((e,i)=>`<button class="ex ${doneToday(me.id,prog,i)?"done":""}" data-i="${i}"><img src="${esc(e.img)}" alt="" loading="lazy"><span class="t"><span class="n">Ejercicio ${i+1} <span class="ok">· ✓ Hecho hoy</span></span><h3>${esc(e.n)}</h3><span class="chips">${dose(e)}</span></span></button>`).join("");
-  $("delProg").hidden=!p.custom;$("delProg").textContent="Quitar esta pauta";delete $("delProg").dataset.sure;
+  $("delProg").hidden=!p.custom||!isAdmin();$("delProg").textContent="Quitar esta pauta";delete $("delProg").dataset.sure;
   const n=p.ex.filter((_,i)=>doneToday(me.id,prog,i)).length;
   $("dayNum").textContent=`${n}/${p.ex.length}`;$("dayArc").style.strokeDashoffset=C*(1-n/p.ex.length);
 }
@@ -484,7 +461,7 @@ function statsFor(uid){
   return{L,days,d14,streak,complete:L.filter(l=>l.complete).length,last:L[0]?L[0].ts:0}}
 function renderHist(){
   const p=S.patients.find(x=>x.id===histOf)||me,s=statsFor(p.id),own=p.id===me.id;
-  $("oTitle").textContent=own?"Mi historial":"Historial de "+p.name;
+  $("oTitle").textContent=own?"Mi historial y seguimiento":"Historial de "+p.name;
   $("oSub").textContent=s.last?"Última actividad: "+new Date(s.last).toLocaleString("es-CL",{dateStyle:"medium",timeStyle:"short"}):"Todavía no hay ejercicios registrados.";
   $("backSeg").hidden=own;
   const f=[[s.complete,"ejercicios completos"],[s.days.size,"días con ejercicios"],[s.d14,"días activos en 14 días"],[s.streak,s.streak===1?"día seguido":"días seguidos"]];
@@ -501,14 +478,38 @@ function renderHist(){
     return `<div class="row"><span><b>${esc(e?e.n:l.exName)}</b><br><span class="pg">${esc(pr?pr.tab:l.prog)} · ${esc(l.setsDone)} de ${esc(l.setsTotal)} series</span></span><span style="text-align:right"><span class="tm">${fmtTime(l.ts)}</span><br><span class="st ${l.complete?"c":"p"}">${l.complete?"✓ Completo":"Incompleto"}</span></span></div>`}).join("")}</div>`).join(""):`<div class="empty">${own?"Cuando termines tu primer ejercicio aparecerá aquí.":"Este usuario aún no tiene ejercicios registrados."}</div>`;
 }
 function renderSeg(){
-  $("oTitle").textContent="Seguimiento";$("oSub").textContent="Actividad de todos los usuarios. Toca un nombre para ver su historial.";
-  const rows=S.patients.map(p=>({p,s:statsFor(p.id)})).sort((a,b)=>b.s.last-a.s.last||a.p.name.localeCompare(b.p.name,"es"));
-  const act7=rows.filter(r=>r.s.last&&Date.now()-r.s.last<7*864e5).length;
-  $("sFigs").innerHTML=[[rows.length,"usuarios"],[act7,"activos en 7 días"],[S.logs.filter(l=>l.day===today()).length,"registros hoy"]].map(([v,l])=>`<div class="fg"><b>${v}</b><span>${l}</span></div>`).join("");
-  const H=["Usuario","Última actividad","Días activos (14 días)","Ejercicios completos","Total registros"];
-  $("sBody").innerHTML=rows.length?rows.map(({p,s})=>`<tr data-id="${esc(p.id)}"><td data-l="${H[0]}"><button class="lnk" data-id="${esc(p.id)}">${esc(p.name)}</button></td><td data-l="${H[1]}">${s.last?new Date(s.last).toLocaleString("es-CL",{dateStyle:"medium",timeStyle:"short"}):"—"}</td><td class="num" data-l="${H[2]}">${s.d14}</td><td class="num" data-l="${H[3]}">${s.complete}</td><td class="num" data-l="${H[4]}">${s.L.length}</td></tr>`).join(""):`<tr><td colspan="5">Aún no hay usuarios.</td></tr>`;
+  const keep=document.getElementById("uEditIn"),kv=keep?keep.value:null;
+  $("oTitle").textContent="Seguimiento de usuarios";$("oSub").textContent="Avance de todos los usuarios. Toca un nombre para ver su historial.";
+  const allR=S.patients.map(p=>({p,s:statsFor(p.id)})).sort((a,b)=>b.s.last-a.s.last||a.p.name.localeCompare(b.p.name,"es"));
+  const hid=allR.filter(r=>r.p.hidden).length,rows=allR.filter(r=>showHidden||!r.p.hidden);
+  const act7=allR.filter(r=>r.s.last&&Date.now()-r.s.last<7*864e5).length;
+  $("sFigs").innerHTML=[[allR.length,"usuarios"],[act7,"activos en 7 días"],[S.logs.filter(l=>l.day===today()).length,"registros hoy"]].map(([v,l])=>`<div class="fg"><b>${v}</b><span>${l}</span></div>`).join("");
+  $("hidTog").hidden=!hid;$("hidTog").textContent=showHidden?"Esconder usuarios ocultos":`Ver usuarios ocultos (${hid})`;
+  const H=["Usuario","Última actividad","Días activos (14 días)","Ejercicios completos","Total registros","Opciones"];
+  $("sBody").innerHTML=rows.length?rows.map(({p,s})=>{const id=esc(p.id),nm=esc(p.name),o=ui.id===p.id?ui.mode:null;
+    let acts=`<button data-act="edit" data-id="${id}">✎ Editar</button><button data-act="hide" data-id="${id}">${p.hidden?"Mostrar":"Ocultar"}</button><button data-act="del" data-id="${id}" class="danger">Eliminar</button>`;
+    if(o==="edit")acts=`<form class="uedit" data-id="${id}"><input id="uEditIn" maxlength="40" value="${nm}" aria-label="Nuevo nombre"><button type="submit" class="ok2">Guardar</button><button type="button" data-act="cancel" data-id="${id}">Cancelar</button></form>`;
+    if(o==="del")acts=`<span class="warn">¿Eliminar a ${nm} y todo su historial?</span><button data-act="delok" data-id="${id}" class="danger">Sí, eliminar</button><button data-act="cancel" data-id="${id}">Cancelar</button>`;
+    return `<tr class="${p.hidden?"hidr":""}"><td data-l="${H[0]}"><button class="lnk" data-act="hist" data-id="${id}">${nm}</button>${p.hidden?' <em class="oc">(oculto)</em>':""}</td><td data-l="${H[1]}">${s.last?new Date(s.last).toLocaleString("es-CL",{dateStyle:"medium",timeStyle:"short"}):"—"}</td><td class="num" data-l="${H[2]}">${s.d14}</td><td class="num" data-l="${H[3]}">${s.complete}</td><td class="num" data-l="${H[4]}">${s.L.length}</td><td data-l="${H[5]}"><div class="acts">${acts}</div></td></tr>`}).join(""):`<tr><td colspan="6">Aún no hay usuarios.</td></tr>`;
+  const ni=document.getElementById("uEditIn");if(ni){if(kv!==null)ni.value=kv;else{ni.focus();ni.select()}}
 }
-$("sBody").onclick=ev=>{const r=ev.target.closest("[data-id]");if(r)setView("hist",r.dataset.id)};
+$("hidTog").onclick=()=>{showHidden=!showHidden;renderSeg()};
+$("sBody").onclick=async ev=>{const b=ev.target.closest("button");if(!b||(b.closest("form")&&b.type==="submit"))return;const act=b.dataset.act,id=b.dataset.id,p=S.patients.find(x=>x.id===id);if(!p)return;$("segMsg").textContent="";
+  if(act==="hist")return setView("hist",id);
+  if(act==="cancel"){ui={id:null,mode:null};return renderSeg()}
+  if(act==="edit"||act==="del"){ui={id,mode:act};return renderSeg()}
+  try{if(act==="hide"){ui={id:null,mode:null};await updatePatient(id,{hidden:!p.hidden})}
+    if(act==="delok"){ui={id:null,mode:null};await deletePatient(id)}}catch(e){$("segMsg").textContent=e.message||"No se pudo guardar el cambio."}
+  renderSeg()};
+$("sBody").onsubmit=async ev=>{ev.preventDefault();const f=ev.target.closest(".uedit");if(!f)return;const id=f.dataset.id,name=norm($("uEditIn").value);
+  if(name.length<2){$("segMsg").textContent="El nombre debe tener al menos 2 letras.";return}
+  if(S.patients.some(x=>x.id!==id&&key(x.name)===key(name))){$("segMsg").textContent="Ya existe un usuario con ese nombre.";return}
+  ui={id:null,mode:null};$("segMsg").textContent="";$("uEditIn").id="";
+  try{await updatePatient(id,{name})}catch(e){$("segMsg").textContent=e.message||"No se pudo guardar el nombre."}renderSeg()};
+$("exportBtn").onclick=async()=>{const b=$("exportBtn");b.disabled=true;
+  try{const r=await fetch("/api/export",{headers:{Authorization:"Bearer "+prefs.tok}});if(!r.ok)throw new Error();const blob=await r.blob(),a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download="respaldo-ejercicios-"+today()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+  catch(e){$("segMsg").textContent="No se pudo descargar el respaldo."}b.disabled=false};
 
 /* ---------- reproductor ---------- */
 function beep(f=880,d=.18){if(!prefs.sound)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}
@@ -601,7 +602,7 @@ $("delProg").onclick=async()=>{const p=P[prog];if(!p||!p.custom)return;const b=$
     S.programs=S.programs.filter(x=>x.id!==id);S.progex=S.progex.filter(x=>x.prog!==id);prog="epi";prefs.prog=prog;savePrefs()}catch(x){}
   b.disabled=false;refresh()};
 window.addEventListener("pagehide",()=>{if(st)logPartial()});
-renderLogin();
+if(prefs.tok){if(prefs.role==="admin")enter(ADMIN);else if(prefs.me)enter({id:prefs.me,name:prefs.meName||""});pull()}
 }
 </script>
 </body>
