@@ -388,7 +388,7 @@ async function pull(){if(!prefs.tok)return;if(busy){again=true;return}busy=true;
 const write=async(m,u,b,t)=>{gen++;try{return await api(m,u,b,t)}finally{gen++;pull()}};
 S.db={collection:name=>({doc:id=>({set:d=>write("PUT",`/api/${name}/${encodeURIComponent(id)}`,d),delete:()=>write("DELETE",`/api/${name}/${encodeURIComponent(id)}`)})})};
 S.assets={upload:blob=>api("POST","/api/images",blob,blob.type||"image/jpeg"),delete:id=>api("DELETE","/img/"+encodeURIComponent(id))};
-async function addLog(e){if(isAdmin()||!me)return;e.id=rid();S.logs.push(e);refresh();try{await S.db.collection("log").doc(e.id).set(e)}catch(err){$("sync").textContent="No se pudo guardar el último registro. Revisa tu conexión."}}
+async function addLog(e){if(!me)return;e.id=rid();S.logs.push(e);refresh();try{await S.db.collection("log").doc(e.id).set(e)}catch(err){$("sync").textContent="No se pudo guardar el último registro. Revisa tu conexión."}}
 setInterval(()=>{if(document.visibilityState==="visible"&&prefs.tok&&S.mode==="db")pull()},15000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&prefs.tok)pull()});
 
@@ -398,9 +398,9 @@ function renderLogin(){}
 async function updatePatient(id,patch){const p=S.patients.find(x=>x.id===id);if(!p)return;const np={...p,...patch};S.patients=S.patients.map(x=>x.id===id?np:x);await S.db.collection("patients").doc(id).set(np)}
 async function deletePatient(id){S.patients=S.patients.filter(x=>x.id!==id);S.logs=S.logs.filter(l=>l.uid!==id);await S.db.collection("patients").doc(id).delete()}
 function applyRole(){const a=isAdmin();
-  document.querySelector('.who [data-v="seg"]').hidden=!a;document.querySelector('.who [data-v="hist"]').hidden=a;
+  document.querySelector('.who [data-v="seg"]').hidden=!a;document.querySelector('.who [data-v="hist"]').hidden=false;
   $("addPdf").hidden=!a;$("logout").hidden=true}
-function enter(p){me=p;$("login").hidden=true;$("top").hidden=false;applyRole();$("uName").textContent=p.name||"";setView(isAdmin()?"seg":"ex")}
+function enter(p){me=p;$("login").hidden=true;$("top").hidden=false;applyRole();$("uName").textContent=p.name||"";setView("ex")}
 function busyBtn(f,on){const b=f.querySelector("button[type=submit],button:not([type])");if(b)b.disabled=on}
 $("newForm").onsubmit=async ev=>{ev.preventDefault();const name=norm($("newName").value);
   if(name.length<2){$("lmsg").textContent="Escribe tu nombre (mínimo 2 letras).";return}
@@ -483,7 +483,7 @@ function renderSeg(){
   const allR=S.patients.map(p=>({p,s:statsFor(p.id)})).sort((a,b)=>b.s.last-a.s.last||a.p.name.localeCompare(b.p.name,"es"));
   const hid=allR.filter(r=>r.p.hidden).length,rows=allR.filter(r=>showHidden||!r.p.hidden);
   const act7=allR.filter(r=>r.s.last&&Date.now()-r.s.last<7*864e5).length;
-  $("sFigs").innerHTML=[[allR.length,"usuarios"],[act7,"activos en 7 días"],[S.logs.filter(l=>l.day===today()).length,"registros hoy"]].map(([v,l])=>`<div class="fg"><b>${v}</b><span>${l}</span></div>`).join("");
+  $("sFigs").innerHTML=[[allR.length,"usuarios"],[act7,"activos en 7 días"],[S.logs.filter(l=>l.day===today()&&l.uid!==ADMIN.id).length,"registros hoy"]].map(([v,l])=>`<div class="fg"><b>${v}</b><span>${l}</span></div>`).join("");
   $("hidTog").hidden=!hid;$("hidTog").textContent=showHidden?"Esconder usuarios ocultos":`Ver usuarios ocultos (${hid})`;
   const H=["Usuario","Última actividad","Días activos (14 días)","Ejercicios completos","Total registros","Opciones"];
   $("sBody").innerHTML=rows.length?rows.map(({p,s})=>{const id=esc(p.id),nm=esc(p.name),o=ui.id===p.id?ui.mode:null;
