@@ -1,0 +1,21 @@
+# Configuración para Render (Blueprint): crea la app web y su base de datos PostgreSQL.
+services:
+  - type: web
+    name: ejercicio-terapeutico
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ejercicio-terapeutico-db
+          property: connectionString
+
+databases:
+  - name: ejercicio-terapeutico-db
+    databaseName: ejercicios
+    # "free" se borra a los 30 días. Para guardar los datos de forma permanente
+    # cambia a un plan pagado, por ejemplo: plan: basic-256mb
+    plan: free
