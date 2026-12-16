@@ -12,7 +12,9 @@ const fs = require("fs");
 const crypto = require("crypto");
 
 const PORT = process.env.PORT || 3000;
-const COLS = ["patients", "log", "programs", "progex"];
+const COLS = ["patients", "log", "programs", "progex", "manuals", "photos", "recipes"];
+const FILE_COLS = ["manuals", "photos", "recipes"];
+const MAX_FILE = 25 * 1024 * 1024;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
 const app = express();
@@ -34,6 +36,9 @@ if (process.env.DATABASE_URL) {
       await pool.query(`CREATE TABLE IF NOT EXISTS docs(
         col text NOT NULL, id text NOT NULL, data jsonb NOT NULL,
         updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(col,id))`);
+      await pool.query(`CREATE TABLE IF NOT EXISTS files(
+        id text PRIMARY KEY, kind text NOT NULL, uid text, name text NOT NULL, mime text NOT NULL,
+        size integer NOT NULL, bytes bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`);
       await pool.query(`CREATE TABLE IF NOT EXISTS images(
         id text PRIMARY KEY, mime text NOT NULL, bytes bytea NOT NULL,
         created_at timestamptz NOT NULL DEFAULT now())`);
@@ -53,10 +58,15 @@ if (process.env.DATABASE_URL) {
     async putImg(id, mime, bytes) { await pool.query("INSERT INTO images(id,mime,bytes) VALUES($1,$2,$3)", [id, mime, bytes]); },
     async getImg(id) { const r = await pool.query("SELECT mime,bytes FROM images WHERE id=$1", [id]); return r.rows[0] || null; },
     async delImg(id) { await pool.query("DELETE FROM images WHERE id=$1", [id]); },
+    async putFile(f) { await pool.query("INSERT INTO files(id,kind,uid,name,mime,size,bytes) VALUES($1,$2,$3,$4,$5,$6,$7)", [f.id, f.kind, f.uid, f.name, f.mime, f.size, f.bytes]); },
+    async fileMeta(id) { const r = await pool.query("SELECT id,kind,uid,name,mime,size FROM files WHERE id=$1", [id]); return r.rows[0] || null; },
+    async fileBytes(id) { const r = await pool.query("SELECT bytes FROM files WHERE id=$1", [id]); return r.rows[0] ? r.rows[0].bytes : null; },
+    async delFile(id) { await pool.query("DELETE FROM files WHERE id=$1", [id]); },
   };
 } else {
   const file = path.join(__dirname, "data.json");
   const imgDir = path.join(__dirname, "data-images");
+  const fileDir = path.join(__dirname, "data-files");
   let db = { docs: {} };
   const save = () => fs.writeFileSync(file, JSON.stringify(db));
   store = {
@@ -65,6 +75,7 @@ if (process.env.DATABASE_URL) {
       if (fs.existsSync(file)) db = JSON.parse(fs.readFileSync(file, "utf8"));
       for (const c of COLS) db.docs[c] = db.docs[c] || {};
       fs.mkdirSync(imgDir, { recursive: true });
+      fs.mkdirSync(fileDir, { recursive: true });
     },
     async list(col) { return Object.values(db.docs[col]); },
     async logsOf(uid) { return Object.values(db.docs.log).filter((l) => l.uid === uid); },
@@ -79,6 +90,10 @@ if (process.env.DATABASE_URL) {
       return { mime: fs.readFileSync(f + ".type", "utf8"), bytes: fs.readFileSync(f) };
     },
     async delImg(id) { for (const f of [id, id + ".type"]) fs.rmSync(path.join(imgDir, f), { force: true }); },
+    async putFile(f) { const { bytes, ...meta } = f; fs.writeFileSync(path.join(fileDir, f.id), bytes); fs.writeFileSync(path.join(fileDir, f.id + ".json"), JSON.stringify(meta)); },
+    async fileMeta(id) { const m = path.join(fileDir, id + ".json"); return fs.existsSync(m) ? JSON.parse(fs.readFileSync(m, "utf8")) : null; },
+    async fileBytes(id) { const f = path.join(fileDir, id); return fs.existsSync(f) ? fs.readFileSync(f) : null; },
+    async delFile(id) { for (const f of [id, id + ".json"]) fs.rmSync(path.join(fileDir, f), { force: true }); },
   };
 }
 const all = async () => Object.fromEntries(await Promise.all(COLS.map(async (c) => [c, await store.list(c)])));
@@ -87,7 +102,8 @@ const all = async () => Object.fromEntries(await Promise.all(COLS.map(async (c) 
 const sign = (s) => crypto.createHmac("sha256", SECRET).update(s).digest("base64url");
 const mkToken = (r, u) => { const p = Buffer.from(JSON.stringify({ r, u: u || null, t: Date.now() })).toString("base64url"); return p + "." + sign(p); };
 function readToken(req) {
-  const m = (req.get("authorization") || "").match(/^Bearer ([\w-]+)\.([\w-]+)$/);
+  const raw = (req.get("authorization") || "").replace(/^Bearer /, "") || String(req.query.t || "");
+  const m = raw.match(/^([\w-]+)\.([\w-]+)$/);
   if (!m) return null;
   const good = Buffer.from(sign(m[1])), got = Buffer.from(m[2]);
   if (good.length !== got.length || !crypto.timingSafeEqual(good, got)) return null;
@@ -147,7 +163,86 @@ app.get("/api/data", need("user"), wrap(async (req, res) => {
   if (isAdmin(req)) return res.json(await all());
   const p = await store.get("patients", req.auth.u);
   if (!p) return res.status(401).json({ error: "Tu usuario ya no existe. Escribe tu nombre para entrar." });
-  res.json({ patients: [p], log: await store.logsOf(p.id), programs: await store.list("programs"), progex: await store.list("progex") });
+  const mine = (l) => l.filter((d) => d.uid === p.id);
+  res.json({
+    patients: [p], log: await store.logsOf(p.id), programs: await store.list("programs"), progex: await store.list("progex"),
+    manuals: (await store.list("manuals")).filter((m) => m.allowAll || (Array.isArray(m.allowed) && m.allowed.includes(p.id))),
+    photos: mine(await store.list("photos")), recipes: mine(await store.list("recipes")),
+  });
+}));
+
+/* ---------- archivos: manuales, fotos de avance, recetas/minutas ---------- */
+const OK_MIME = {
+  manual: /^(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/,
+  recipe: /^(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|image\/(jpeg|png|webp))$/,
+  photo: /^image\/(jpeg|png|webp)$/,
+};
+const rawFile = express.raw({ type: () => true, limit: MAX_FILE });
+const hdr = (req, k, max) => { try { return decodeURIComponent(req.get(k) || "").slice(0, max).trim(); } catch { return ""; } };
+const newId = () => Date.now().toString(36) + crypto.randomBytes(6).toString("hex");
+async function saveUpload(req, kind, uid) {
+  const mime = String(req.get("content-type") || "").split(";")[0].trim();
+  if (!OK_MIME[kind].test(mime)) { const e = new Error("Tipo de archivo no permitido."); e.status = 400; throw e; }
+  if (!Buffer.isBuffer(req.body) || !req.body.length) { const e = new Error("El archivo está vacío."); e.status = 400; throw e; }
+  const f = { id: newId(), kind, uid: uid || null, name: hdr(req, "x-file-name", 160) || "archivo", mime, size: req.body.length, bytes: req.body };
+  await store.putFile(f);
+  return f;
+}
+const fileErr = (res, e) => res.status(e.status || 500).json({ error: e.status ? e.message : "Error del servidor" });
+
+// Manual (solo administradora)
+app.post("/api/upload/manual", need("admin"), rawFile, async (req, res) => {
+  try {
+    const f = await saveUpload(req, "manual");
+    const doc = { id: newId(), title: hdr(req, "x-title", 120) || f.name, fileId: f.id, fileName: f.name, mime: f.mime, size: f.size, created: Date.now(), allowAll: false, allowed: [] };
+    await store.put("manuals", doc.id, doc); res.json(doc);
+  } catch (e) { fileErr(res, e); }
+});
+// Foto de avance: el paciente sube las suyas; la administradora puede subir para cualquier paciente
+app.post("/api/upload/photo", need("user"), rawFile, async (req, res) => {
+  try {
+    const uid = isAdmin(req) ? String(req.query.uid || "") : req.auth.u;
+    if (!okId(uid) || !(await store.get("patients", uid))) return res.status(400).json({ error: "Elige un paciente." });
+    const f = await saveUpload(req, "photo", uid);
+    const doc = { id: newId(), uid, fileId: f.id, note: hdr(req, "x-note", 300), created: Date.now(), by: isAdmin(req) ? "admin" : "paciente" };
+    await store.put("photos", doc.id, doc); res.json(doc);
+  } catch (e) { fileErr(res, e); }
+});
+// Receta o minuta de un paciente (solo administradora)
+app.post("/api/upload/recipe", need("admin"), rawFile, async (req, res) => {
+  try {
+    const uid = String(req.query.uid || "");
+    if (!okId(uid) || !(await store.get("patients", uid))) return res.status(400).json({ error: "Elige un paciente." });
+    const f = await saveUpload(req, "recipe", uid);
+    const doc = { id: newId(), uid, title: hdr(req, "x-title", 120) || f.name, fileId: f.id, fileName: f.name, mime: f.mime, size: f.size, created: Date.now() };
+    await store.put("recipes", doc.id, doc); res.json(doc);
+  } catch (e) { fileErr(res, e); }
+});
+// El paciente puede borrar sus propias fotos
+app.delete("/api/photos/:id", need("user"), wrap(async (req, res, next) => {
+  if (isAdmin(req)) return next();
+  const d = okId(req.params.id) && (await store.get("photos", req.params.id));
+  if (!d || d.uid !== req.auth.u) return res.status(403).json({ error: "No permitido" });
+  await store.del("photos", d.id); await store.delFile(d.fileId); res.json({ ok: true });
+}));
+// Ver o descargar un archivo, con control de acceso
+app.get("/file/:id", need("user"), wrap(async (req, res) => {
+  const m = okId(req.params.id) && (await store.fileMeta(req.params.id));
+  if (!m) return res.sendStatus(404);
+  if (!isAdmin(req)) {
+    let ok = false;
+    if (m.kind === "manual") {
+      const man = (await store.list("manuals")).find((x) => x.fileId === m.id);
+      ok = !!man && (man.allowAll || (man.allowed || []).includes(req.auth.u));
+    } else ok = m.uid === req.auth.u;
+    if (!ok) return res.status(403).send("No tienes acceso a este archivo.");
+  }
+  const bytes = await store.fileBytes(m.id);
+  if (!bytes) return res.sendStatus(404);
+  const disp = req.query.dl ? "attachment" : "inline";
+  res.set("Content-Type", m.mime).set("Cache-Control", "private, max-age=3600")
+    .set("Content-Disposition", `${disp}; filename="${m.name.replace(/[^\w.\- ]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(m.name)}`)
+    .set("X-Content-Type-Options", "nosniff").send(bytes);
 }));
 
 app.put("/api/:col/:id", need("user"), json, wrap(async (req, res) => {
@@ -166,8 +261,12 @@ app.put("/api/:col/:id", need("user"), json, wrap(async (req, res) => {
 app.delete("/api/:col/:id", need("admin"), wrap(async (req, res) => {
   const { col, id } = req.params;
   if (!COLS.includes(col) || !okId(id)) return res.status(400).json({ error: "Datos no válidos" });
+  if (FILE_COLS.includes(col)) { const d = await store.get(col, id); if (d && d.fileId) await store.delFile(d.fileId); }
   await store.del(col, id);
-  if (col === "patients") await store.delLogsOf(id);
+  if (col === "patients") {
+    await store.delLogsOf(id);
+    for (const c of ["photos", "recipes"]) for (const d of (await store.list(c)).filter((x) => x.uid === id)) { await store.del(c, d.id); await store.delFile(d.fileId); }
+  }
   res.json({ ok: true });
 }));
 
@@ -199,6 +298,10 @@ app.get("/api/export", need("admin"), wrap(async (req, res) => {
 }));
 
 app.get("/healthz", (req, res) => res.send("ok"));
+app.use((err, req, res, next) => {
+  if (err && err.type === "entity.too.large") return res.status(413).json({ error: "El archivo es muy grande (máximo 25 MB)." });
+  console.error(err); res.status(500).json({ error: "Error del servidor" });
+});
 app.use(express.static(path.join(__dirname, "public"), { maxAge: 0 }));
 
 store.init().then(() => {

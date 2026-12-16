@@ -52,7 +52,8 @@ h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
 .ulist small{color:#bfe7e0;font-size:14px;white-space:nowrap}
 .lh{font-size:15px;color:#bfe7e0;margin-top:6px}
 .msg{font-size:15px;color:#ffd2ca;min-height:1em}
-.admlink{justify-self:start;background:transparent;color:#bfe7e0;text-decoration:underline;text-underline-offset:3px;padding:0 2px;margin-top:10px;font-size:15px}
+.admlink{justify-self:start;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.35);padding:0 18px;margin-top:14px;font-size:16px;font-weight:600}.admlink:hover{background:rgba(255,255,255,.2)}
+.admlbl{font-size:15px;color:#bfe7e0;margin:4px 0 -8px}
 </style>
 <section class="login" id="login">
   <div class="lbox">
@@ -62,8 +63,8 @@ h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
     <form class="newu" id="newForm"><input id="newName" maxlength="40" autocomplete="name" placeholder="Tu nombre y apellido" aria-label="Nombre"><button type="submit">Entrar</button></form>
     <div class="msg" id="lmsg"></div>
     <div class="lh" id="ulh" hidden></div><div class="ulist" id="ulist" hidden></div>
-    <button type="button" class="admlink" id="admToggle">Ingreso administradora</button>
-    <form class="newu" id="admForm" hidden><input id="admPass" type="password" autocomplete="current-password" placeholder="Clave de administradora" aria-label="Clave de administradora"><button type="submit">Entrar</button></form>
+    <button type="button" class="admlink" id="admToggle">🔐 Ingresar como administradora</button>
+    <form class="newu" id="admForm" hidden><p class="admlbl" style="flex-basis:100%">Clave de administradora:</p><input id="admPass" type="password" autocomplete="current-password" placeholder="Clave de administradora" aria-label="Clave de administradora"><button type="submit">Entrar</button></form>
   </div>
 </section>
 
@@ -96,6 +97,9 @@ h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
     <button data-v="ex" aria-current="true">Ejercicios</button>
     <button data-v="hist">Mi historial</button>
     <button data-v="seg">Seguimiento</button>
+    <button data-v="man" hidden>Manuales</button>
+    <button data-v="fot">Fotos</button>
+    <button data-v="rec">Recetas</button>
     <button id="logout">Cambiar usuario</button>
     <button id="addPdf" class="add">＋ Agregar nueva pauta</button>
     <input type="file" id="pdfIn" accept="application/pdf,.pdf" hidden>
@@ -185,6 +189,86 @@ tbody tr:hover{background:var(--mintSoft)}
     <div class="leg"><span><i style="background:var(--line)"></i>Sin ejercicios</span><span><i class="l1" style="background:light-dark(#a9e4da,#1f5b53)"></i>Algunos</span><span><i style="background:var(--mint)"></i>Rutina completa</span></div></div>
   <div id="hList"></div>
 </main>
+<style>
+.up{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:20px;display:grid;gap:10px}
+.up h3{font-size:18px}
+.uprow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.up input[type=text],.up input:not([type]),.up select,.up textarea{flex:1 1 220px;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font:inherit;font-size:16px;background:var(--bg);color:var(--ink)}
+.up textarea{padding:10px 14px;min-height:70px;width:100%;resize:vertical}
+.filebtn{display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:0 16px;border-radius:12px;border:1.5px dashed var(--mint);color:var(--ink);background:var(--mintSoft);cursor:pointer;font-weight:600}
+.filebtn:focus-within{outline:3px solid var(--coral);outline-offset:2px}
+.fname{margin:0;font-size:14px;color:var(--mute)}.fname:empty,.msg2:empty,.msg3:empty{display:none}
+.msg3{color:var(--mint);font-weight:600;margin:0}
+.hint{margin:0;color:var(--mute);font-size:15px}
+.docs{display:grid;gap:10px}
+.doc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center}
+.dk{width:48px;height:56px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff;background:#e0533d}
+.dk-WORD,.dk-DOC{background:#2b6cb0}.dk-IMG{background:var(--mint);color:#06302c}
+.dt{display:grid;gap:3px}.dt b{font-size:17px;line-height:1.25}.dt>span{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.da{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.sm{min-height:40px;padding:0 14px;font-size:15px;border-radius:12px;display:inline-flex;align-items:center;text-decoration:none}
+a.ghost{color:var(--ink)}.ghost.danger{color:var(--coral);border-color:var(--coral)}
+.acc{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
+.accp{margin-top:8px;padding:12px;border-radius:12px;background:var(--mintSoft);display:grid;gap:10px}
+.chks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:36px;cursor:pointer}.chk input{width:20px;height:20px;accent-color:var(--mint)}
+.chk.all{font-weight:700}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.phc{margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.phb{padding:0;border-radius:0;background:#000;display:block;min-height:0}.phb img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.phc figcaption{padding:8px 10px 10px;display:grid;gap:2px;font-size:14px}.phc figcaption .tm{color:var(--mute)}
+.lnk.del{justify-self:start;color:var(--coral);text-decoration-color:var(--coral);font-size:14px;font-weight:600}
+.rbox{width:min(1000px,100%);height:92vh}.rhd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.rhd h2{font-size:20px;flex:1 1 200px}.ract{display:flex;gap:8px;flex-wrap:wrap}
+.ract a,.ract button{min-height:40px;padding:0 14px;border-radius:12px;display:inline-flex;align-items:center;text-decoration:none;font-size:15px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+.ract button{background:var(--deep);color:#fff;border:0}
+.rbd{flex:1;padding:0;display:flex;flex-direction:column}.rbd iframe{border:0;width:100%;flex:1;min-height:70vh}
+.rbd img{max-width:100%;max-height:78vh;object-fit:contain;margin:auto;display:block}
+.rnote,.rinfo{padding:14px 20px;margin:0}
+.docview{padding:20px clamp(16px,4vw,48px);max-width:820px;margin:0 auto;line-height:1.6}.docview img{max-width:100%;height:auto}.docview table{border-collapse:collapse}.docview td,.docview th{border:1px solid var(--line);padding:6px}
+@media(max-width:600px){.doc{grid-template-columns:auto minmax(0,1fr)}.da{grid-column:1/-1;justify-content:flex-start}.gal{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<main id="vMan" hidden>
+  <form class="up" id="manForm" hidden>
+    <h3>Subir manual</h3>
+    <div class="uprow"><input id="manTitle" maxlength="120" placeholder="Título del manual" aria-label="Título del manual">
+      <label class="filebtn">📄 Elegir PDF o Word<input type="file" id="manFile" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden></label>
+      <button class="go" type="submit">Subir manual</button></div>
+    <p class="fname" id="manFname"></p><p class="msg2" id="manMsg"></p>
+  </form>
+  <div class="docs" id="manList"></div>
+</main>
+<main id="vFot" hidden>
+  <div class="up">
+    <div class="uprow" id="fotWhoRow" hidden><select id="fotWho" aria-label="Paciente"></select></div>
+    <p class="hint" id="fotHint" hidden>Elige un paciente para subir fotos a su nombre.</p>
+    <div id="fotForm" class="uprow">
+      <textarea id="fotNote" maxlength="300" placeholder="Comentario (opcional): qué ejercicio es, cómo te sentiste…" aria-label="Comentario"></textarea>
+      <label class="filebtn">📷 Tomar o elegir foto<input type="file" id="fotFile" accept="image/*" multiple hidden></label>
+    </div>
+    <p class="msg2" id="fotMsg"></p>
+  </div>
+  <div id="fotList"></div>
+</main>
+<main id="vRec" hidden>
+  <div class="up" id="recAdmin" hidden>
+    <div class="uprow"><select id="recWho" aria-label="Paciente"></select></div>
+    <p class="hint" id="recHint">Elige un paciente para subir su receta o minuta.</p>
+    <form id="recForm" class="uprow" hidden>
+      <input id="recTitle" maxlength="120" placeholder="Título (ej.: Minuta semana 1)" aria-label="Título">
+      <label class="filebtn">📎 Elegir PDF, Word o foto<input type="file" id="recFile" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/*" hidden></label>
+      <button class="go" type="submit">Subir</button>
+    </form>
+    <p class="fname" id="recFname"></p><p class="msg2" id="recMsg"></p>
+  </div>
+  <div class="docs" id="recList"></div>
+</main>
+<section class="imp" id="rdr" hidden role="dialog" aria-modal="true" aria-labelledby="rdrT">
+  <div class="ibox rbox">
+    <div class="ihd rhd"><h2 id="rdrT"></h2><div class="ract"><a id="rdrOpen" target="_blank" rel="noopener">Abrir en pestaña nueva</a><a id="rdrDl">Descargar</a><button id="rdrClose">Cerrar</button></div></div>
+    <div class="ibd rbd" id="rdrBody"></div>
+  </div>
+</section>
 <main id="vSeg" hidden>
   <div class="figs" id="sFigs"></div>
   <div class="bar"><button class="ghost" id="hidTog" hidden></button><button class="ghost" id="exportBtn">⬇ Descargar respaldo de todos los datos</button></div>
@@ -372,7 +456,7 @@ let prefs={};try{prefs=JSON.parse(localStorage.getItem("rehab-prefs")||"{}")}cat
 const savePrefs=()=>{try{localStorage.setItem("rehab-prefs",JSON.stringify(prefs))}catch(e){}};
 if(prefs.sound===undefined)prefs.sound=true;
 let me=null,view="ex",histOf=null,prog=prefs.prog||"epi",cur=0,st=null,timer=null,ac=null;
-const S={mode:"loading",patients:[],logs:[],programs:[],progex:[],db:null,assets:null};
+const S={mode:"loading",patients:[],logs:[],programs:[],progex:[],manuals:[],photos:[],recipes:[],db:null,assets:null};
 let local={patients:[],logs:[],programs:[],progex:[]};const saveLocal=()=>{};
 const ADMIN={id:"__admin",name:"Administradora",admin:true};
 const isAdmin=()=>!!(me&&me.admin);
@@ -382,7 +466,7 @@ const api=(m,u,b,t)=>fetch(u,{method:m,headers:{...(prefs.tok?{Authorization:"Be
 let gen=0,busy=false,again=false;
 async function pull(){if(!prefs.tok)return;if(busy){again=true;return}busy=true;const g=gen;
   try{const d=await api("GET","/api/data");
-    if(g===gen&&prefs.tok){S.patients=d.patients||[];S.logs=d.log||[];S.programs=d.programs||[];S.progex=d.progex||[];S.mode="db";$("sync").textContent="Datos guardados en el servidor ✓";refresh()}else again=true}
+    if(g===gen&&prefs.tok){S.patients=d.patients||[];S.logs=d.log||[];S.programs=d.programs||[];S.progex=d.progex||[];S.manuals=d.manuals||[];S.photos=d.photos||[];S.recipes=d.recipes||[];S.mode="db";$("sync").textContent="Datos guardados en el servidor ✓";refresh()}else again=true}
   catch(e){if(e.message!=="401"&&prefs.tok){$("sync").textContent="Sin conexión con el servidor. Reintentando…";setTimeout(pull,5000)}}
   finally{busy=false;if(again){again=false;setTimeout(pull,50)}}}
 const write=async(m,u,b,t)=>{gen++;try{return await api(m,u,b,t)}finally{gen++;pull()}};
@@ -399,6 +483,8 @@ async function updatePatient(id,patch){const p=S.patients.find(x=>x.id===id);if(
 async function deletePatient(id){S.patients=S.patients.filter(x=>x.id!==id);S.logs=S.logs.filter(l=>l.uid!==id);await S.db.collection("patients").doc(id).delete()}
 function applyRole(){const a=isAdmin();
   document.querySelector('.who [data-v="seg"]').hidden=!a;document.querySelector('.who [data-v="hist"]').hidden=false;
+  document.querySelector('.who [data-v="man"]').hidden=!(a||S.manuals.length);
+  document.querySelector('.who [data-v="rec"]').textContent=a?"Recetas y minutas":"Mis recetas";
   $("addPdf").hidden=!a;$("logout").hidden=true}
 function enter(p){me=p;$("login").hidden=true;$("top").hidden=false;applyRole();$("uName").textContent=p.name||"";setView("ex")}
 function busyBtn(f,on){const b=f.querySelector("button[type=submit],button:not([type])");if(b)b.disabled=on}
@@ -416,14 +502,15 @@ $("admForm").onsubmit=async ev=>{ev.preventDefault();const password=$("admPass")
   catch(e){$("lmsg").textContent=e.message}finally{busyBtn($("admForm"),false)}};
 function logout(msg){if(st&&$("pl").classList.contains("on")){st.logged=true;stop();$("pl").classList.remove("on");document.body.style.overflow=""}
   ui={id:null,mode:null};me=null;["tok","role","me","meName"].forEach(k=>delete prefs[k]);savePrefs();
-  S.patients=[];S.logs=[];S.mode="loading";$("top").hidden=true;["vEx","vHist","vSeg"].forEach(i=>$(i).hidden=true);$("login").hidden=false;
+  S.patients=[];S.logs=[];S.manuals=[];S.photos=[];S.recipes=[];S.mode="loading";$("top").hidden=true;Object.values(VIEWS).forEach(i=>$(i).hidden=true);closeDoc();manOpen=null;$("login").hidden=false;
   $("lmsg").textContent=typeof msg==="string"?msg:"";window.scrollTo(0,0)}
 $("logout").onclick=()=>logout();$("signout").onclick=()=>logout();
 
 /* ---------- vistas ---------- */
+const VIEWS={ex:"vEx",hist:"vHist",seg:"vSeg",man:"vMan",fot:"vFot",rec:"vRec"};
 function setView(v,uid){view=v;histOf=uid||(me&&me.id);
   document.querySelectorAll(".who [data-v]").forEach(b=>b.setAttribute("aria-current",b.dataset.v===v&&!(v==="hist"&&histOf!==me.id)));
-  $("vEx").hidden=v!=="ex";$("vHist").hidden=v!=="hist";$("vSeg").hidden=v!=="seg";$("exHead").hidden=v!=="ex";$("otherHead").hidden=v==="ex";
+  Object.entries(VIEWS).forEach(([k,id])=>$(id).hidden=v!==k);$("exHead").hidden=v!=="ex";$("otherHead").hidden=v==="ex";
   window.scrollTo(0,0);refresh()}
 document.querySelectorAll(".who [data-v]").forEach(b=>b.onclick=()=>setView(b.dataset.v));
 $("backSeg").onclick=()=>setView("seg");
@@ -440,7 +527,9 @@ function refresh(){rebuildP();
   if(!me)return;
   if(!isAdmin()&&S.mode==="db"){const p=S.patients.find(x=>x.id===me.id);if(p){me=p;if(prefs.meName!==p.name){prefs.meName=p.name;savePrefs()}}}
   $("uName").textContent=me.name;
-  if(view==="ex")renderEx();else if(view==="hist")renderHist();else renderSeg();
+  document.querySelector('.who [data-v="man"]').hidden=!(isAdmin()||S.manuals.length);
+  if(view==="man"&&!isAdmin()&&!S.manuals.length&&S.mode==="db")return setView("ex");
+  if(view==="ex")renderEx();else if(view==="hist")renderHist();else if(view==="seg")renderSeg();else if(view==="man"){if(!manOpen)renderMan()}else if(view==="fot")renderFot();else if(view==="rec")renderRec();
 }
 const doneToday=(uid,pk,i)=>S.logs.some(l=>l.uid===uid&&l.prog===pk&&l.ex===i&&l.complete&&l.day===today());
 
@@ -510,6 +599,145 @@ $("exportBtn").onclick=async()=>{const b=$("exportBtn");b.disabled=true;
   try{const r=await fetch("/api/export",{headers:{Authorization:"Bearer "+prefs.tok}});if(!r.ok)throw new Error();const blob=await r.blob(),a=document.createElement("a");
     a.href=URL.createObjectURL(blob);a.download="respaldo-ejercicios-"+today()+".json";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
   catch(e){$("segMsg").textContent="No se pudo descargar el respaldo."}b.disabled=false};
+
+/* ---------- módulos: manuales, fotos de avance, recetas/minutas ---------- */
+const fileUrl=(id,dl)=>`/file/${encodeURIComponent(id)}?t=${encodeURIComponent(prefs.tok||"")}${dl?"&dl=1":""}`;
+const fmtSize=b=>b>=1048576?(b/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(b/1024))+" KB";
+const fmtDate=t=>new Date(t).toLocaleDateString("es-CL",{day:"numeric",month:"short",year:"numeric"});
+const kindOf=(mime,name)=>/pdf/.test(mime)?"PDF":/image\//.test(mime)?"IMG":/\.doc$/i.test(name||"")||mime==="application/msword"?"DOC":"WORD";
+const MIME_BY_EXT={pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"};
+const mimeOf=f=>f.type||MIME_BY_EXT[(f.name.split(".").pop()||"").toLowerCase()]||"application/octet-stream";
+const pName=uid=>{const p=S.patients.find(x=>x.id===uid);return p?p.name:"Usuario eliminado"};
+async function upload(url,blob,name,extra){
+  const r=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+prefs.tok,"Content-Type":blob.type||mimeOf({name,type:""}),"X-File-Name":encodeURIComponent(name),...extra},body:blob});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("No se pudo subir ("+r.status+")."));gen++;pull();return j}
+async function shrinkPhoto(file){
+  try{const bmp=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+    const c=document.createElement("canvas");c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    return await new Promise(ok=>c.toBlob(ok,"image/jpeg",.82))}catch(e){return /^image\/(jpeg|png|webp)$/.test(file.type)?file:null}}
+const twoTap=(b,label,fn)=>{if(!b.dataset.sure){b.dataset.sure="1";b.textContent="¿Seguro? Toca otra vez";setTimeout(()=>{if(b.dataset.sure){delete b.dataset.sure;b.textContent=label}},5000);return}fn()};
+function whoOptions(sel,keep,allLabel){const ps=[...S.patients].sort((a,b)=>a.name.localeCompare(b.name,"es"));
+  const sig=ps.map(p=>p.id+p.name+(p.hidden?1:0)).join("|");if(sel.dataset.sig===sig)return;sel.dataset.sig=sig;
+  sel.innerHTML=(allLabel?`<option value="">${allLabel}</option>`:`<option value="">Elige un paciente…</option>`)+ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.hidden?" (oculto)":""}</option>`).join("");
+  if(keep&&ps.some(p=>p.id===keep))sel.value=keep}
+const pickFile=(inp,lab)=>{inp.onchange=()=>{const f=inp.files[0];lab.textContent=f?`${f.name} · ${fmtSize(f.size)}`:""}};
+
+/* lector */
+let mammothP=null;
+const loadMammoth=()=>mammothP=mammothP||new Promise((ok,ko)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js";s.onload=()=>ok(window.mammoth);s.onerror=()=>{mammothP=null;ko()};document.head.appendChild(s)});
+async function openDoc(d){
+  const kind=kindOf(d.mime,d.fileName),body=$("rdrBody");
+  $("rdrT").textContent=d.title||d.note||"Foto";$("rdrOpen").href=fileUrl(d.fileId);$("rdrDl").href=fileUrl(d.fileId,true);
+  $("rdr").hidden=false;document.body.style.overflow="hidden";
+  if(kind==="PDF")body.innerHTML=`<iframe src="${fileUrl(d.fileId)}" title="Documento"></iframe>`;
+  else if(kind==="IMG")body.innerHTML=`<img src="${fileUrl(d.fileId)}" alt="">`+(d.note?`<p class="rnote">${esc(d.note)}</p>`:"");
+  else if(kind==="DOC")body.innerHTML=`<p class="rinfo">Este archivo es de Word antiguo (.doc) y no se puede mostrar aquí. Usa <b>Descargar</b> para abrirlo en tu computador o celular.</p>`;
+  else{body.innerHTML=`<p class="rinfo">Abriendo documento…</p>`;
+    try{const[m,buf]=await Promise.all([loadMammoth(),fetch(fileUrl(d.fileId)).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})]);
+      const out=await m.convertToHtml({arrayBuffer:buf});const tmp=document.createElement("div");tmp.innerHTML=out.value;
+      tmp.querySelectorAll("script,iframe,object,embed,style,link").forEach(x=>x.remove());
+      tmp.querySelectorAll("*").forEach(el=>[...el.attributes].forEach(a=>{if(/^on/i.test(a.name)||(/^(href|src)$/i.test(a.name)&&/^\s*javascript:/i.test(a.value)))el.removeAttribute(a.name)}));
+      tmp.querySelectorAll("a[href]").forEach(a=>{a.target="_blank";a.rel="noopener"});
+      body.innerHTML="";const w=document.createElement("article");w.className="docview";w.append(...tmp.childNodes);body.append(w)}
+    catch(e){body.innerHTML=`<p class="rinfo">No se pudo mostrar el documento aquí. Usa <b>Descargar</b> para abrirlo.</p>`}}}
+const closeDoc=()=>{$("rdr").hidden=true;$("rdrBody").innerHTML="";if(!$("pl").classList.contains("on"))document.body.style.overflow=""};
+$("rdrClose").onclick=closeDoc;$("rdr").onclick=ev=>{if(ev.target===$("rdr"))closeDoc()};
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&!$("rdr").hidden)closeDoc()});
+const docCard=(d,extra)=>{const k=kindOf(d.mime,d.fileName);return `<div class="doc"><span class="dk dk-${k}">${k==="WORD"||k==="DOC"?"W":k==="IMG"?"IMG":"PDF"}</span>
+  <div class="dt"><b>${esc(d.title)}</b><span>${esc(d.fileName)} · ${fmtSize(d.size||0)} · ${fmtDate(d.created)}</span>${extra||""}</div>
+  <div class="da"><button class="go sm" data-act="open" data-id="${esc(d.id)}">${k==="IMG"?"Ver":"Ver / Leer"}</button><a class="ghost sm" href="${fileUrl(d.fileId,true)}">Descargar</a>
+  ${isAdmin()?`<button class="ghost sm danger" data-act="del" data-id="${esc(d.id)}">Eliminar</button>`:""}</div></div>`};
+
+/* Manuales */
+let manOpen=null;
+function renderMan(){
+  $("oTitle").textContent="Manuales";$("oSub").textContent=isAdmin()?"Sube manuales en PDF o Word. Solo tú los ves, salvo los usuarios que actives en «Acceso».":"Manuales que tu kinesióloga compartió contigo.";
+  $("manForm").hidden=!isAdmin();
+  const L=[...S.manuals].sort((a,b)=>b.created-a.created);
+  $("manList").innerHTML=L.length?L.map(m=>{let acc="";
+    if(isAdmin()){const n=m.allowAll?"todos los usuarios":(m.allowed||[]).length?`${m.allowed.length} usuario${m.allowed.length>1?"s":""}`:"solo administradora";
+      acc=`<span class="acc">🔒 Acceso: ${esc(n)} <button class="lnk" data-act="acc" data-id="${esc(m.id)}">${manOpen===m.id?"Cerrar":"Cambiar acceso"}</button></span>`;
+      if(manOpen===m.id){const ps=[...S.patients].sort((a,b)=>a.name.localeCompare(b.name,"es"));
+        acc+=`<form class="accp" data-id="${esc(m.id)}"><label class="chk all"><input type="checkbox" name="all" ${m.allowAll?"checked":""}> Todos los usuarios (también los nuevos)</label>
+          <div class="chks">${ps.length?ps.map(p=>`<label class="chk"><input type="checkbox" name="u" value="${esc(p.id)}" ${(m.allowed||[]).includes(p.id)?"checked":""} ${m.allowAll?"disabled":""}> ${esc(p.name)}</label>`).join(""):"<span class='n'>Aún no hay usuarios.</span>"}</div>
+          <button class="go sm" type="submit">Guardar acceso</button></form>`}}
+    return docCard(m,acc)}).join(""):`<div class="empty">${isAdmin()?"Aún no subes manuales. Usa el formulario de arriba.":"Todavía no tienes manuales disponibles."}</div>`;
+}
+pickFile($("manFile"),$("manFname"));
+$("manForm").onsubmit=async ev=>{ev.preventDefault();const f=$("manFile").files[0],msg=$("manMsg");
+  if(!f){msg.textContent="Elige un archivo PDF o Word.";return}
+  if(!/\.(pdf|docx?)$/i.test(f.name)){msg.textContent="Solo se aceptan archivos PDF o Word (.pdf, .doc, .docx).";return}
+  if(f.size>25*1048576){msg.textContent="El archivo es muy grande (máximo 25 MB).";return}
+  const b=ev.submitter||$("manForm").querySelector("button[type=submit]");b.disabled=true;msg.className="msg3";msg.textContent="Subiendo…";
+  try{await upload("/api/upload/manual",new Blob([f],{type:mimeOf(f)}),f.name,{"X-Title":encodeURIComponent(norm($("manTitle").value)||f.name.replace(/\.\w+$/,""))});
+    $("manTitle").value="";$("manFile").value="";$("manFname").textContent="";msg.textContent="Manual subido ✓"}
+  catch(e){msg.className="msg2";msg.textContent=e.message}b.disabled=false};
+$("manList").onclick=ev=>{const b=ev.target.closest("[data-act]");if(!b)return;const m=S.manuals.find(x=>x.id===b.dataset.id);if(!m)return;
+  if(b.dataset.act==="open")openDoc(m);
+  if(b.dataset.act==="acc"){manOpen=manOpen===m.id?null:m.id;renderMan()}
+  if(b.dataset.act==="del")twoTap(b,"Eliminar",()=>{S.manuals=S.manuals.filter(x=>x.id!==m.id);S.db.collection("manuals").doc(m.id).delete().catch(()=>{});renderMan()})};
+$("manList").onchange=ev=>{if(ev.target.name==="all"){const f=ev.target.form;f.querySelectorAll("input[name=u]").forEach(x=>x.disabled=ev.target.checked)}};
+$("manList").onsubmit=async ev=>{ev.preventDefault();const f=ev.target,m=S.manuals.find(x=>x.id===f.dataset.id);if(!m)return;
+  const nm={...m,allowAll:f.all.checked,allowed:[...f.querySelectorAll("input[name=u]:checked")].map(x=>x.value)};
+  S.manuals=S.manuals.map(x=>x.id===m.id?nm:x);manOpen=null;renderMan();try{await S.db.collection("manuals").doc(m.id).set(nm)}catch(e){$("manMsg").className="msg2";$("manMsg").textContent="No se pudo guardar el acceso."}};
+
+/* Fotos de avance */
+function renderFot(){
+  $("oTitle").textContent=isAdmin()?"Fotos de avance":"Mis fotos de avance";
+  $("oSub").textContent=isAdmin()?"Fotos de los ejercicios de tus pacientes, para revisar su avance.":"Sube fotos de tus ejercicios. Quedan guardadas para que tu kinesióloga revise tu avance.";
+  $("fotWhoRow").hidden=!isAdmin();
+  if(isAdmin()){const keep=$("fotWho").value;whoOptions($("fotWho"),keep,"Todos los pacientes");}
+  const who=isAdmin()?$("fotWho").value:me.id;
+  $("fotForm").hidden=isAdmin()&&!who;$("fotHint").hidden=!(isAdmin()&&!who);
+  const L=S.photos.filter(x=>!who||x.uid===who).sort((a,b)=>b.created-a.created);
+  const byDay={};L.forEach(x=>(byDay[dayOf(x.created)]=byDay[dayOf(x.created)]||[]).push(x));
+  $("fotList").innerHTML=L.length?Object.keys(byDay).sort().reverse().map(k=>`<div class="day"><h3>${esc(fmtDay(k))}</h3><div class="gal">${byDay[k].map(x=>`<figure class="phc">
+    <button class="phb" data-act="open" data-id="${esc(x.id)}"><img src="${fileUrl(x.fileId)}" alt="" loading="lazy"></button>
+    <figcaption>${isAdmin()&&!who?`<b>${esc(pName(x.uid))}</b>`:""}<span class="tm">${fmtTime(x.created)}${x.by==="admin"?" · subida por la kinesióloga":""}</span>${x.note?`<span>${esc(x.note)}</span>`:""}
+    ${isAdmin()||x.uid===me.id?`<button class="lnk del" data-act="del" data-id="${esc(x.id)}">Eliminar</button>`:""}</figcaption></figure>`).join("")}</div></div>`).join("")
+    :`<div class="empty">${isAdmin()?(who?"Este paciente aún no tiene fotos.":"Aún no hay fotos de pacientes."):"Todavía no subes fotos. Toca «Tomar o elegir foto»."}</div>`;
+}
+$("fotWho").onchange=renderFot;
+$("fotFile").onchange=async()=>{const files=[...$("fotFile").files],msg=$("fotMsg");if(!files.length)return;
+  const who=isAdmin()?$("fotWho").value:me.id;if(!who){msg.textContent="Elige un paciente.";return}
+  msg.className="msg3";let ok=0;
+  for(let i=0;i<files.length;i++){msg.textContent=`Subiendo foto ${i+1} de ${files.length}…`;
+    const blob=await shrinkPhoto(files[i]);if(!blob){msg.className="msg2";msg.textContent="Ese formato de foto no se puede usar. Prueba con JPG o PNG.";continue}
+    try{await upload("/api/upload/photo"+(isAdmin()?"?uid="+encodeURIComponent(who):""),blob,(files[i].name||"foto").replace(/\.\w+$/,"")+".jpg",{"X-Note":encodeURIComponent(norm($("fotNote").value))});ok++}
+    catch(e){msg.className="msg2";msg.textContent=e.message}}
+  if(ok){msg.className="msg3";msg.textContent=ok>1?`${ok} fotos guardadas ✓`:"Foto guardada ✓";$("fotNote").value=""}
+  $("fotFile").value=""};
+$("fotList").onclick=ev=>{const b=ev.target.closest("[data-act]");if(!b)return;const x=S.photos.find(p=>p.id===b.dataset.id);if(!x)return;
+  if(b.dataset.act==="open")openDoc({...x,title:(isAdmin()?pName(x.uid)+" · ":"")+fmtDate(x.created),mime:"image/jpeg"});
+  if(b.dataset.act==="del")twoTap(b,"Eliminar",()=>{S.photos=S.photos.filter(p=>p.id!==x.id);S.db.collection("photos").doc(x.id).delete().catch(()=>{});renderFot()})};
+
+/* Recetas y minutas */
+function renderRec(){
+  $("oTitle").textContent=isAdmin()?"Recetas y minutas":"Mis recetas y minutas";
+  $("oSub").textContent=isAdmin()?"Sube la receta o minuta de cada paciente. Cada paciente ve solo las suyas.":"Recetas y minutas que tu kinesióloga dejó para ti.";
+  $("recAdmin").hidden=!isAdmin();
+  if(isAdmin()){const keep=$("recWho").value;whoOptions($("recWho"),keep,"Todos los pacientes")}
+  const who=isAdmin()?$("recWho").value:me.id;
+  $("recForm").hidden=isAdmin()&&!who;$("recHint").hidden=!(isAdmin()&&!who);
+  const L=S.recipes.filter(x=>!who||x.uid===who).sort((a,b)=>b.created-a.created);
+  $("recList").innerHTML=L.length?L.map(d=>docCard(d,isAdmin()&&!who?`<span class="acc">👤 ${esc(pName(d.uid))}</span>`:"")).join("")
+    :`<div class="empty">${isAdmin()?(who?"Este paciente aún no tiene recetas ni minutas.":"Aún no subes recetas ni minutas."):"Todavía no tienes recetas ni minutas."}</div>`;
+}
+$("recWho").onchange=renderRec;
+pickFile($("recFile"),$("recFname"));
+$("recForm").onsubmit=async ev=>{ev.preventDefault();const f=$("recFile").files[0],msg=$("recMsg"),who=$("recWho").value;
+  if(!who){msg.textContent="Elige un paciente.";return}
+  if(!f){msg.textContent="Elige un archivo PDF, Word o foto.";return}
+  if(!/\.(pdf|docx?|jpe?g|png|webp)$/i.test(f.name)){msg.textContent="Solo PDF, Word (.doc, .docx) o fotos (JPG, PNG).";return}
+  if(f.size>25*1048576){msg.textContent="El archivo es muy grande (máximo 25 MB).";return}
+  const b=$("recForm").querySelector("button[type=submit]");b.disabled=true;msg.className="msg3";msg.textContent="Subiendo…";
+  try{await upload("/api/upload/recipe?uid="+encodeURIComponent(who),new Blob([f],{type:mimeOf(f)}),f.name,{"X-Title":encodeURIComponent(norm($("recTitle").value)||f.name.replace(/\.\w+$/,""))});
+    $("recTitle").value="";$("recFile").value="";$("recFname").textContent="";msg.textContent="Guardado ✓"}
+  catch(e){msg.className="msg2";msg.textContent=e.message}b.disabled=false};
+$("recList").onclick=ev=>{const b=ev.target.closest("[data-act]");if(!b)return;const d=S.recipes.find(x=>x.id===b.dataset.id);if(!d)return;
+  if(b.dataset.act==="open")openDoc(d);
+  if(b.dataset.act==="del")twoTap(b,"Eliminar",()=>{S.recipes=S.recipes.filter(x=>x.id!==d.id);S.db.collection("recipes").doc(d.id).delete().catch(()=>{});renderRec()})};
+
 
 /* ---------- reproductor ---------- */
 function beep(f=880,d=.18){if(!prefs.sound)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}}

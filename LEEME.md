@@ -7,6 +7,18 @@ App web de ejercicios con usuarios por nombre, historial, seguimiento y pautas n
 - **Usuario (paciente):** entra solo con su nombre, sin clave. Ve las pautas, hace los ejercicios y ve **solo su propio historial y seguimiento**.
 - **Administradora:** en la pantalla de entrada toca **"Ingreso administradora"** y escribe la clave (`ADMIN_PASSWORD`).
   Ve el avance de **todos** los usuarios, puede editar, ocultar o eliminar usuarios, agregar o quitar pautas y descargar el respaldo.
+
+## Módulos
+
+- **Manuales** (PDF o Word): solo la administradora los sube y los ve. En cada manual, con **Cambiar acceso**,
+  puede marcar qué usuarios pueden verlo, o **Todos los usuarios**. Los PDF y los Word (.docx) se leen dentro de la app;
+  los Word antiguos (.doc) se descargan.
+- **Fotos de avance**: cada paciente sube fotos de sus ejercicios (con comentario) y ve solo las suyas.
+  La administradora ve las de todos, puede filtrar por paciente y también subir fotos a nombre de un paciente.
+- **Recetas y minutas**: la administradora elige un paciente y sube su receta o minuta (PDF, Word o foto).
+  Cada paciente ve solo las suyas.
+
+Los archivos se guardan en la misma base de datos (máximo 25 MB por archivo; las fotos se reducen automáticamente).
 Los datos (usuarios, historial, pautas e imágenes) se guardan en una base de datos PostgreSQL.
 
 ## Publicar en Render (paso a paso)
